@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(start \"c:/Users/TS/Desktop/电商提示词生成/index.html\")",
+      "Bash(node -e ':*)"
+    ],
+    "additionalDirectories": [
+      "c:\\Users\\TS\\Desktop\\电商提示词生成"
+    ]
+  }
+}

@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>服装电商提示词生成器</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:wght@600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ── Top Nav ───────────────────────────── -->
+<nav class="topnav">
+  <div class="topnav-title">服装详情图提示词生成器</div>
+
+  <div class="type-selector" id="type-selector">
+    <!-- rendered by JS -->
+  </div>
+
+  <div class="topnav-actions">
+    <button class="nav-btn" id="lang-toggle">显示中文对照</button>
+    <button class="nav-btn" id="open-history-btn">🕘 历史记录</button>
+    <button class="nav-btn" id="open-api-settings">⚙ API Key</button>
+  </div>
+</nav>
+
+<!-- ── Main Split View ───────────────────── -->
+<div class="split-view">
+
+  <!-- Left: Config Panel -->
+  <aside class="left-panel">
+    <!-- §16 一键预设 -->
+    <div class="preset-panel" id="preset-panel">
+      <div class="preset-section-title">✨ 一键预设</div>
+      <div class="preset-official-grid" id="preset-official-grid">
+        <!-- rendered by JS -->
+      </div>
+      <div class="preset-custom-row" id="preset-custom-row">
+        <span class="preset-custom-label">我的预设</span>
+        <div class="preset-custom-list" id="preset-custom-list">
+          <!-- rendered by JS -->
+        </div>
+        <button class="preset-save-btn" id="preset-save-btn" title="将当前所有配置保存为自定义预设">＋ 保存当前</button>
+      </div>
+    </div>
+    <div id="modules-panel"></div>
+    <!-- 底部滚动渐隐遮罩 -->
+    <div class="panel-fade"></div>
+  </aside>
+
+  <!-- Right: Prompt Preview (sticky) -->
+  <main class="right-panel">
+    <div class="prompt-card">
+
+      <div class="prompt-card-header">
+        <span class="prompt-card-title">Prompt 预览</span>
+        <div class="legend">
+          <span class="legend-item"><span class="legend-dot subject"></span>主体</span>
+          <span class="legend-item"><span class="legend-dot style"></span>风格氛围</span>
+          <span class="legend-item"><span class="legend-dot shot"></span>拍摄方式</span>
+          <span class="legend-item"><span class="legend-dot constraint"></span>约束</span>
+        </div>
+      </div>
+
+      <div id="prompt-status" class="prompt-status" style="display:none"></div>
+      <div class="prompt-preview-area" id="prompt-preview">
+        <div class="preview-empty">
+          <div class="preview-empty-icon">✦</div>
+          <div>在左侧选择参数，提示词将实时生成</div>
+        </div>
+      </div>
+
+      <!-- Negative Prompt 区域 §4.7 -->
+      <div class="negative-prompt-area" id="neg-prompt-area" style="display:none">
+        <div class="neg-header" id="neg-header">
+          <span class="neg-label">🚫 排除词（可选）</span>
+          <span class="neg-toggle-icon" id="neg-toggle-icon">▲</span>
+        </div>
+        <div class="neg-body" id="neg-body">
+          <!-- 固定词（置灰不可删） -->
+          <div class="neg-section">
+            <div class="neg-section-title">自动排除</div>
+            <div class="neg-chips neg-chips--fixed" id="neg-fixed-chips"></div>
+          </div>
+          <!-- 图类型专属词（默认勾选，可取消） -->
+          <div class="neg-section" id="neg-type-section">
+            <div class="neg-section-title">图类型专属</div>
+            <div class="neg-chips" id="neg-type-chips"></div>
+          </div>
+          <!-- 用户可选词（默认不勾选） -->
+          <div class="neg-section">
+            <div class="neg-section-title">可选排除</div>
+            <div class="neg-chips" id="neg-user-chips"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="chinese-ref" id="chinese-ref"></div>
+
+      <!-- 冲突日志区域 -->
+      <div class="conflict-log-area" id="conflict-log-area"></div>
+
+      <!-- 底部操作区 -->
+      <div class="prompt-card-footer">
+        <!-- 第一行：主复制按钮 + 下拉 -->
+        <div class="copy-split-row">
+          <div class="copy-split-group" id="copy-split-group">
+            <button class="btn-copy-main" id="copy-main-btn" disabled>📋 复制全部</button>
+            <button class="btn-copy-toggle" id="copy-dropdown-toggle" disabled aria-label="更多复制选项">▼</button>
+            <div class="copy-dropdown" id="copy-dropdown">
+              <button class="copy-dropdown-item" data-copy-type="all">📋 复制全部</button>
+              <button class="copy-dropdown-item" data-copy-type="positive">✏️ 仅复制正向 Prompt</button>
+              <button class="copy-dropdown-item" data-copy-type="negative">🚫 仅复制 Negative</button>
+            </div>
+          </div>
+        </div>
+        <!-- 第二行：变体工具 + 撤销 -->
+        <div class="action-row">
+          <button class="btn-secondary" id="static-random-btn" disabled title="从内置词库随机替换未锁定的词段">🎲 静态随机</button>
+          <button class="btn-accent" id="dynamic-structural-btn" disabled
+                  title="重写句式结构，保留所有服装细节">⚡ 结构变体</button>
+          <button class="btn-accent-alt" id="dynamic-compositional-btn" disabled
+                  title="更换镜头角度与视觉叙事，保留服装细节">🎬 构图变体</button>
+          <button class="btn-undo" id="undo-btn" disabled
+                  title="撤销上一次随机或动态变体操作">↩ 撤销</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+</div><!-- /split-view -->
+
+<!-- ── History Drawer ────────────────────── -->
+<div class="history-drawer-overlay" id="history-drawer-overlay"></div>
+<aside class="history-drawer" id="history-drawer">
+  <div class="hd-header">
+    <span class="hd-title">历史记录</span>
+    <span class="hd-count" id="hd-count"></span>
+    <button class="hd-close" id="hd-close" title="关闭">✕</button>
+  </div>
+
+  <!-- 搜索 + 筛选栏 -->
+  <div class="hd-toolbar">
+    <input class="hd-search" id="hd-search" type="text" placeholder="搜索名称或内容…">
+    <div class="hd-filter-row">
+      <div class="hd-type-filter" id="hd-type-filter">
+        <button class="hd-filter-btn active" data-type="all">全部</button>
+        <button class="hd-filter-btn" data-type="model">模特图</button>
+        <button class="hd-filter-btn" data-type="main">电商主图</button>
+        <button class="hd-filter-btn" data-type="detail">细节图</button>
+        <button class="hd-filter-btn" data-type="scene">场景图</button>
+      </div>
+      <button class="hd-star-filter" id="hd-star-filter" title="只看收藏">☆ 收藏</button>
+    </div>
+    <button class="hd-compare-btn" id="hd-compare-btn" style="display:none">⚖ A/B 对比</button>
+  </div>
+
+  <!-- 列表 -->
+  <div class="hd-list" id="hd-list"></div>
+</aside>
+
+<!-- ── History Compare Modal ─────────────── -->
+<div class="history-compare-overlay" id="history-compare-overlay"></div>
+<div class="history-compare-modal" id="history-compare-modal">
+  <div class="hc-header">
+    <span class="hc-title"></span>
+    <button class="hc-close" id="hc-close" title="关闭">✕</button>
+  </div>
+  <div class="hc-body">
+    <!-- Prompt 对比 -->
+    <div class="hc-section-title">正向 Prompt</div>
+    <div class="hc-diff-row">
+      <div class="hc-col">
+        <div class="hc-col-label hc-col-a-label">版本 A</div>
+        <div class="hc-prompt-text hc-prompt-a"></div>
+        <button class="hd-btn hd-restore hc-restore-a">↩ 恢复版本 A</button>
+      </div>
+      <div class="hc-col">
+        <div class="hc-col-label hc-col-b-label">版本 B</div>
+        <div class="hc-prompt-text hc-prompt-b"></div>
+        <button class="hd-btn hd-restore hc-restore-b">↩ 恢复版本 B</button>
+      </div>
+    </div>
+    <!-- Negative Prompt 对比 -->
+    <div class="hc-neg-section">
+      <div class="hc-section-title">Negative Prompt</div>
+      <div class="hc-diff-row">
+        <div class="hc-col"><div class="hc-prompt-text hc-neg-a"></div></div>
+        <div class="hc-col"><div class="hc-prompt-text hc-neg-b"></div></div>
+      </div>
+    </div>
+    <!-- 参数差异 -->
+    <div class="hc-section-title">参数差异</div>
+    <div class="hc-param-area"></div>
+  </div>
+</div>
+
+<!-- ── Hotspot Floating Menu ──────────────── -->
+<div class="hotspot-menu" id="hotspot-menu">
+  <button class="hm-btn" id="hm-swap">🎲 随机替换</button>
+  <button class="hm-btn" id="hm-lock">🔒 锁定</button>
+  <button class="hm-btn" id="hm-edit">✏️ 手动编辑</button>
+</div>
+
+<!-- ── API Key Modal ──────────────────────── -->
+<div class="modal-overlay" id="api-key-modal">
+  <div class="modal">
+    <div class="modal-title">设置 Gemini API Key</div>
+    <div class="modal-desc">
+      动态变体功能调用 Gemini API，每次生成消耗少量额度。<br>
+      API Key 仅保存在本地浏览器中，不会上传到任何服务器。
+    </div>
+    <input class="modal-input" id="api-key-input" type="password"
+           placeholder="请输入您的 Gemini API Key">
+    <div class="modal-actions">
+      <button class="btn-secondary" id="api-key-modal-close">取消</button>
+      <button class="btn-primary" id="api-key-save">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Toast ──────────────────────────────── -->
+<div class="toast" id="toast"></div>
+
+
+<!-- ── Scripts ───────────────────────────── -->
+<script src="data/steps.js"></script>
+<script src="data/options.js"></script>
+<script src="data/presets.js"></script>
+<script src="data/hints.js"></script>
+<script src="data/weights.js"></script>
+<script src="data/semantics.js"></script>
+<script src="data/conflicts.js"></script>
+<script src="data/relations.js"></script>
+<script src="engine/synonyms.js"></script>
+<script src="engine/scorer.js"></script>
+<script src="engine/grouper.js"></script>
+<script src="engine/generator.js"></script>
+<script src="engine/dynamic.js"></script>
+<script src="engine/conflict.js"></script>
+<script src="history.js"></script>
+<script src="history-drawer.js"></script>
+<script src="history-compare.js"></script>
+<script src="main.js"></script>
+
+</body>
+</html>
